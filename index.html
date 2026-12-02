@@ -1,0 +1,274 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Toilet Defense 0.6</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#101827;font-family:Arial;color:white}
+canvas{display:block}
+#ui{position:fixed;inset:0;pointer-events:none}
+#top{display:flex;justify-content:space-between;padding:10px;gap:6px}
+.panel{background:#101827dd;border:1px solid #53647b;border-radius:12px;padding:9px;font-weight:bold}
+#bottom{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:7px;flex-wrap:wrap;padding:6px}
+button{pointer-events:auto;border:2px solid #6b85a5;border-radius:12px;background:#253750;color:white;padding:12px 14px;font-weight:bold;font-size:14px}
+button:active{background:#3978bd}
+#hint{position:absolute;top:65px;left:50%;transform:translateX(-50%);background:#101827dd;padding:8px 12px;border-radius:10px;text-align:center;width:max-content;max-width:95%}
+#message{position:absolute;top:43%;left:50%;transform:translate(-50%,-50%);background:#101827ed;padding:20px;border-radius:16px;text-align:center;display:none}
+</style>
+</head>
+<body>
+<div id="ui">
+ <div id="top">
+  <div class="panel">🚽 TOILET DEFENSE 0.6</div>
+  <div class="panel" id="stats">💰 300 | ❤️ 100</div>
+ </div>
+ <div id="hint">Выбери бойца и нажми на площадку возле дороги</div>
+ <div id="bottom">
+  <button onclick="choose('camera')">📷 Камера 100</button>
+  <button onclick="choose('speaker')">🔊 Спикер 150</button>
+  <button onclick="choose('tv')">📺 ТВ 250</button>
+  <button onclick="startWave()">⚔️ ВОЛНА</button>
+ </div>
+ <div id="message"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87bce8);
+scene.fog=new THREE.Fog(0x87bce8,35,85);
+
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,150);
+camera.position.set(17,21,24);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.maxPolarAngle=Math.PI/2.05;
+controls.minDistance=12;
+controls.maxDistance=42;
+controls.target.set(0,0,0);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x526044,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);
+sun.position.set(-10,25,12);
+sun.castShadow=true;
+scene.add(sun);
+
+const mat=(color)=>new THREE.MeshStandardMaterial({color,roughness:.8});
+function box(x,y,z,sx,sy,sz,color){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));
+ m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;
+}
+function cylinder(x,y,z,r,h,color){
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,12),mat(color));
+ m.position.set(x,y,z);m.castShadow=true;scene.add(m);return m;
+}
+
+// Город
+box(0,-.35,0,48,.5,42,0x55934b);
+for(let i=0;i<13;i++){
+ let x=-21+(i%5)*10;
+ let z=-18+Math.floor(i/5)*17;
+ if(Math.abs(x)<8&&Math.abs(z)<9)continue;
+ box(x,1.8,z,5,4,5,[0x8999ad,0xb6a28d,0x788da5][i%3]);
+ box(x,4,z,5,.5,5,0x394b60);
+ for(let j=0;j<3;j++)box(x-1.3+j*1.3,2.3,z-2.53,.55,.8,.12,0x91d9ed);
+}
+for(let i=0;i<16;i++){
+ let x=-22+(i*7%43),z=-19+(i*13%38);
+ if(Math.abs(x)<10&&Math.abs(z)<10)continue;
+ cylinder(x,1,z,.7,2,0x79502d);
+ let t=new THREE.Mesh(new THREE.ConeGeometry(1.7,3,7),mat(0x23753c));
+ t.position.set(x,3,z);scene.add(t);
+}
+
+// Дорога
+const points=[
+ new THREE.Vector3(-19,0,-12),
+ new THREE.Vector3(-11,0,-12),
+ new THREE.Vector3(-7,0,-6),
+ new THREE.Vector3(1,0,-6),
+ new THREE.Vector3(8,0,-1),
+ new THREE.Vector3(8,0,7),
+ new THREE.Vector3(2,0,12),
+ new THREE.Vector3(-7,0,12),
+ new THREE.Vector3(-12,0,7),
+ new THREE.Vector3(-12,0,2)
+];
+const path=new THREE.CatmullRomCurve3(points);
+const road=new THREE.Mesh(new THREE.TubeGeometry(path,180,.95,10,false),mat(0x41464e));
+road.position.y=.03;scene.add(road);
+
+// Разметка дороги
+for(let i=0;i<80;i++){
+ const p=path.getPointAt(i/80);
+ box(p.x,.07,p.z,.12,.04,.12,0xf1d36b);
+}
+
+// База
+cylinder(-12,.5,2,1.8,1,0x38a6ed);
+box(-12,1.4,2,2,.8,2,0x1e4f83);
+box(-12,2,2,.5,.5,.5,0xffffff);
+
+// Площадки
+const pads=[];
+const padPositions=[
+ [-16,-8],[-12,-5],[-5,-10],[0,-10],[5,-5],
+ [11,3],[5,10],[0,15],[-7,16],[-16,10],[-17,4]
+];
+padPositions.forEach(([x,z],i)=>{
+ const p=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,.18,20),mat(0x38b8a0));
+ p.position.set(x,.12,z);p.userData.pad=i;scene.add(p);pads.push(p);
+});
+
+// Бойцы
+let selected='camera',money=300,baseHP=100,wave=0;
+const costs={camera:100,speaker:150,tv:250};
+const towers=[],enemies=[],shots=[];
+const colors={camera:0x50b8dc,speaker:0xe9a52e,tv:0x9b69e8};
+
+function choose(type){
+ selected=type;
+ document.getElementById('hint').textContent=
+ 'Выбран '+type+' — нажми на свободную зелёную площадку';
+}
+function updateStats(){
+ document.getElementById('stats').textContent='💰 '+money+' | ❤️ '+baseHP+' | 🌊 '+wave;
+}
+function placeTower(pad){
+ if(pad.userData.tower)return;
+ if(money<costs[selected]){
+  say('Не хватает монет!');return;
+ }
+ money-=costs[selected];
+ const x=pad.position.x,z=pad.position.z;
+ const color=colors[selected];
+ const body=box(x,1,z,.9,1.6,.9,color);
+ cylinder(x,2,z,.48,.35,0x333c4b);
+ if(selected==='camera'){
+  box(x,2.2,z,.65,.45,.65,0x263e50);
+  cylinder(x,2.2,z+.4,.18,.12,0x111111);
+ }else if(selected==='speaker'){
+  box(x,2.3,z,.9,.7,.5,0x303b4b);
+  cylinder(x,2.3,z+.3,.28,.12,0x111111);
+ }else{
+  box(x,2.35,z,.95,.8,.2,0x222b3d);
+  box(x,2.35,z+.13,.72,.55,.04,0x67d9ef);
+ }
+ const tower={x,z,body,damage:selected==='tv'?35:selected==='speaker'?18:10,
+ range:selected==='tv'?11:selected==='speaker'?9:7,
+ cooldown:0,level:1};
+ towers.push(tower);pad.userData.tower=tower;
+ pad.material=mat(0x596777);
+ updateStats();
+}
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown',e=>{
+ pointer.x=e.clientX/innerWidth*2-1;
+ pointer.y=-(e.clientY/innerHeight)*2+1;
+ raycaster.setFromCamera(pointer,camera);
+ const hits=raycaster.intersectObjects(pads);
+ if(hits.length)placeTower(hits[0].object);
+});
+
+// Враги
+function spawnEnemy(){
+ const group=new THREE.Group();
+ const bowl=new THREE.Mesh(new THREE.CylinderGeometry(.65,.8,.8,16),mat(0xe9e9e9));
+ bowl.position.y=.65;group.add(bowl);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.48,16,12),mat(0xd8b4a0));
+ head.position.y=1.5;group.add(head);
+ const eye=box(0,1.55,.43,.12,.12,.08,0x111111);
+ group.add(eye);
+ group.position.copy(path.getPointAt(0));
+ scene.add(group);
+ enemies.push({group,t:0,hp:50+wave*18,max:50+wave*18,speed:.035+wave*.001});
+}
+function startWave(){
+ if(enemies.length>0){say('Сначала отбей текущую волну!');return;}
+ wave++;let count=5+wave*2;
+ say('ВОЛНА '+wave+'! Враги идут!');
+ for(let i=0;i<count;i++)setTimeout(()=>spawnEnemy(),i*900);
+ updateStats();
+}
+function say(text){
+ const el=document.getElementById('message');
+ el.textContent=text;el.style.display='block';
+ setTimeout(()=>el.style.display='none',1700);
+}
+function shoot(tower,enemy){
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),mat(0xffdf55));
+ orb.position.set(tower.x,2.3,tower.z);scene.add(orb);
+ shots.push({orb,enemy,damage:tower.damage});
+}
+function removeEnemy(e){
+ scene.remove(e.group);
+ const i=enemies.indexOf(e);if(i>=0)enemies.splice(i,1);
+ money+=25;updateStats();
+}
+
+// Игровой цикл
+let last=0;
+function animate(time){
+ requestAnimationFrame(animate);
+ const dt=Math.min((time-last)/1000,.05);last=time;
+ controls.update();
+
+ for(const e of [...enemies]){
+  e.t+=e.speed*dt;
+  if(e.t>=1){
+   baseHP-=10;removeEnemy(e);updateStats();
+   if(baseHP<=0){
+    baseHP=0;say('БАЗА УНИЧТОЖЕНА! Начни заново.');
+   }
+   continue;
+  }
+  e.group.position.copy(path.getPointAt(e.t));
+  e.group.rotation.y=Math.sin(e.t*20)*.15;
+ }
+ for(const t of towers){
+  t.cooldown-=dt;
+  if(t.cooldown<=0){
+   let target=null,best=t.range;
+   for(const e of enemies){
+    const d=Math.hypot(e.group.position.x-t.x,e.group.position.z-t.z);
+    if(d<best){best=d;target=e;}
+   }
+   if(target){shoot(t,target);t.cooldown=.8;}
+  }
+ }
+ for(const s of [...shots]){
+  if(!enemies.includes(s.enemy)){
+   scene.remove(s.orb);shots.splice(shots.indexOf(s),1);continue;
+  }
+  const target=s.enemy.group.position.clone();target.y+=1.3;
+  s.orb.position.lerp(target,.16);
+  if(s.orb.position.distanceTo(target)<.35){
+   s.enemy.hp-=s.damage;
+   scene.remove(s.orb);shots.splice(shots.indexOf(s),1);
+   if(s.enemy.hp<=0)removeEnemy(s.enemy);
+  }
+ }
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+updateStats();
+</script>
+</body>
+</html>
